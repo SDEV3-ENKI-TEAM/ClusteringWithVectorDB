@@ -1,22 +1,24 @@
 from langchain.schema import Document
 import chromadb
 from chromadb.utils.embedding_functions import OpenAIEmbeddingFunction
+from sentence_transformers import SentenceTransformer
+from langchain_chroma import Chroma
 from dotenv import load_dotenv
 
 load_dotenv()
 
-vectorstore = chromadb.PersistentClient(path="./chroma_db")
+embedding_model = SentenceTransformer('paraphrase-multilingual-mpnet-base-v2')
 
-# collection 있으면 가져오고 없으면 생성
-existing_collections = [col.name for col in vectorstore.list_collections()]
+vectorstore = Chroma(
+    collection_name="my_log_db",
+    embedding_function=embedding_model,
+    persist_directory="./chroma_db"
+)
 
-if "my_log_db" in existing_collections:
-    collection = vectorstore.get_collection(name="my_log_db")
-    print("[CHROMA_SETUP] Using existing collection: my_log_db\n")
-else:
-    collection = vectorstore.create_collection(
-        name="my_log_db",
-        embedding_function=OpenAIEmbeddingFunction(model_name="text-embedding-3-small"),
-        metadata={"hnsw:space": "cosine"},
-    )
-    print("[CHROMA_SETUP] Create new collection: my_log_db\n")
+collection = vectorstore._collection
+
+# 검색기
+retriever = vectorstore.as_retriever(
+    search_type="similarity_score_threshold",
+    search_kwargs={"score_threshold": 0.7},  
+)
